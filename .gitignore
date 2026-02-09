@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyd
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtualenv
+.venv/
+venv/
+ENV/
+env/
+
+# dotenv / secrets
+.env
+.env.*
+!.env.example
+config/firebase.env
+
+# Firebase / credentials
+*serviceAccount*.json
+
+# OS / tooling
+.DS_Store
+Thumbs.db
+
+# Vercel
+.vercel/
+
+

@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quoridor - 멀티플레이어 게임</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .game-container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 30px;
+            max-width: 1200px;
+            width: 100%;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        h1 {
+            color: #333;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .game-setup {
+            text-align: center;
+            margin-bottom: 30px;
+            padding: 20px;
+            background: #f5f5f5;
+            border-radius: 10px;
+        }
+
+        .setup-controls {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            flex-wrap: wrap;
+            margin-top: 15px;
+        }
+
+        button {
+            padding: 12px 24px;
+            font-size: 16px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 600;
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+
+        .btn-success {
+            background: #28a745;
+            color: white;
+        }
+
+        select, input {
+            padding: 10px 15px;
+            font-size: 16px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            background: white;
+        }
+
+        .game-board-container {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            flex-wrap: wrap;
+        }
+
+        #gameCanvas {
+            border: 3px solid #333;
+            border-radius: 10px;
+            background: #fff;
+            cursor: pointer;
+            touch-action: none;
+        }
+
+        .sidebar {
+            min-width: 250px;
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            height: fit-content;
+        }
+
+        .info-section {
+            margin-bottom: 20px;
+        }
+
+        .info-section h3 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 1.2em;
+        }
+
+        .player-info {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px;
+            margin: 5px 0;
+            border-radius: 5px;
+            background: white;
+        }
+
+        .player-info.current {
+            background: #fff3cd;
+            border-left: 4px solid #ffc107;
+            font-weight: bold;
+        }
+
+        .mode-selector {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .mode-btn {
+            flex: 1;
+            padding: 10px;
+            background: #e9ecef;
+            border: 2px solid transparent;
+        }
+
+        .mode-btn.active {
+            background: #667eea;
+            color: white;
+            border-color: #5568d3;
+        }
+
+        .status-message {
+            padding: 15px;
+            margin-top: 20px;
+            border-radius: 8px;
+            text-align: center;
+            font-weight: 600;
+        }
+
+        .status-info {
+            background: #d1ecf1;
+            color: #0c5460;
+        }
+
+        .status-success {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status-error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .game-id-display {
+            background: #e7f3ff;
+            padding: 10px;
+            border-radius: 5px;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        .game-id-display code {
+            font-size: 1.1em;
+            color: #0066cc;
+            font-weight: bold;
+        }
+
+        @media (max-width: 768px) {
+            h1 {
+                font-size: 1.8em;
+            }
+
+            .game-board-container {
+                flex-direction: column;
+            }
+
+            .sidebar {
+                width: 100%;
+            }
+
+            #gameCanvas {
+                width: 100%;
+                height: auto;
+            }
+        }
+    </style>
+    <script>
+        window.__FIREBASE_CONFIG__ = {{ firebase_config | tojson }};
+    </script>
+</head>
+<body>
+    <div class="game-container">
+        <div class="header">
+            <h1>🎮 Quoridor</h1>
+            <p>멀티플레이어 전략 게임</p>
+        </div>
+
+        <div id="gameSetup" class="game-setup">
+            <h2>게임 설정</h2>
+            <div class="setup-controls">
+                <label>
+                    플레이어 수:
+                    <select id="numPlayers">
+                        <option value="2">2인</option>
+                        <option value="3">3인</option>
+                        <option value="4">4인</option>
+                    </select>
+                </label>
+                <button class="btn-primary" onclick="createGame()">새 게임 생성</button>
+                <div style="width: 100%; margin-top: 15px;">
+                    <input type="text" id="joinGameId" placeholder="방 코드 입력" 
+                           style="padding: 10px; width: 200px; border: 2px solid #ddd; border-radius: 8px;">
+                    <button class="btn-success" onclick="joinGame()">게임 참가</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="gameArea" style="display: none;">
+            <div class="game-id-display">
+                방 코드: <code id="currentGameId"></code>
+                <button class="btn-secondary" onclick="copyGameId()" style="margin-left: 10px; padding: 5px 10px; font-size: 14px;">복사</button>
+            </div>
+
+            <div class="game-board-container">
+                <div>
+                    <canvas id="gameCanvas" width="540" height="540"></canvas>
+                </div>
+
+                <div class="sidebar">
+                    <div class="info-section">
+                        <h3>게임 정보</h3>
+                        <div id="playerList"></div>
+                    </div>
+
+                    <div class="info-section">
+                        <h3>조작 방법</h3>
+                        <div style="background: #fff; padding: 10px; border-radius: 8px; font-size: 14px; line-height: 1.5;">
+                            내 말을 누르면 이동 가능한 칸이 표시됩니다.<br>
+                            벽 교차점(십자 중심)을 누르면 방향 점이 표시됩니다.<br>
+                            방향 점을 누르면 2칸 미리보기 벽이 나타나며, 미리보기 벽을 누르면 확정됩니다.<br>
+                            미리보기 밖을 누르면 취소됩니다.
+                        </div>
+                    </div>
+
+                    <div class="info-section">
+                        <h3>남은 벽</h3>
+                        <div id="wallsInfo"></div>
+                    </div>
+
+                    <div id="statusMessage" class="status-message status-info" style="display: none;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDK (compat) -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+
+    <script src="/static/game.js"></script>
+</body>
+</html>
+
