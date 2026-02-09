@@ -58,6 +58,18 @@ def index():
     return render_template('index.html', firebase_config=firebase_config)
 
 
+@app.route('/api/health', methods=['GET'])
+def health():
+    """배포 환경/파이어베이스 모드 확인용(민감정보 미포함)."""
+    return jsonify({
+        'ok': True,
+        'use_firebase': USE_FIREBASE,
+        'firebase_project_id': os.getenv('FIREBASE_PROJECT_ID', ''),
+        'has_firebase_client_email': bool(os.getenv('FIREBASE_CLIENT_EMAIL', '')),
+        'has_firebase_private_key': bool(os.getenv('FIREBASE_PRIVATE_KEY', '')),
+    })
+
+
 @app.route('/api/create_game', methods=['POST'])
 def create_game():
     """새 게임 생성"""
