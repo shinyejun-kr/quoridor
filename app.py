@@ -25,13 +25,24 @@ CORS(app)
 games: Dict[str, Dict] = {}
 game_timeout = timedelta(hours=1)
 
-USE_FIREBASE = os.getenv('USE_FIREBASE', 'false').lower() == 'true'
-store = FirestoreGameStore() if USE_FIREBASE else None
+_store: FirestoreGameStore | None = None
+
+
+def is_firebase_enabled() -> bool:
+    raw = os.getenv('USE_FIREBASE', 'false')
+    return raw.strip().lower() in ('1', 'true', 'yes', 'on')
+
+
+def get_store() -> FirestoreGameStore:
+    global _store
+    if _store is None:
+        _store = FirestoreGameStore()
+    return _store
 
 
 def cleanup_old_games():
     """오래된 게임 세션 정리"""
-    if USE_FIREBASE:
+    if is_firebase_enabled():
         return
     current_time = datetime.now()
     expired_games = [
@@ -62,9 +73,10 @@ def index():
 def health():
     """배포 환경/파이어베이스 모드 확인용(민감정보 미포함)."""
     raw = os.getenv('USE_FIREBASE', None)
+    computed = is_firebase_enabled()
     return jsonify({
         'ok': True,
-        'use_firebase': USE_FIREBASE,
+        'use_firebase': computed,
         'use_firebase_raw': raw,
         'firebase_project_id': os.getenv('FIREBASE_PROJECT_ID', ''),
         'has_firebase_client_email': bool(os.getenv('FIREBASE_CLIENT_EMAIL', '')),
@@ -85,8 +97,8 @@ def create_game():
     if num_players < 2 or num_players > 4:
         return jsonify({'error': '플레이어 수는 2-4명이어야 합니다'}), 400
     
-    if USE_FIREBASE:
-        room_code = store.create_room(num_players)
+    if is_firebase_enabled():
+        room_code = get_store().create_room(num_players)
         return jsonify({
             'game_id': room_code,
             'room_code': room_code,
@@ -112,9 +124,9 @@ def create_game():
 @app.route('/api/join_game/<game_id>', methods=['POST'])
 def join_game(game_id):
     """게임 참가"""
-    if USE_FIREBASE:
+    if is_firebase_enabled():
         try:
-            joined = store.join_room(game_id)
+            joined = get_store().join_room(game_id)
             return jsonify(joined)
         except KeyError:
             return jsonify({'error': '게임을 찾을 수 없습니다'}), 404
@@ -149,9 +161,9 @@ def join_game(game_id):
 @app.route('/api/game_state/<game_id>', methods=['GET'])
 def get_game_state(game_id):
     """게임 상태 조회"""
-    if USE_FIREBASE:
+    if is_firebase_enabled():
         try:
-            state = store.get_state(game_id)
+            state = get_store().get_state(game_id)
         except KeyError:
             return jsonify({'error': '게임을 찾을 수 없습니다'}), 404
         
@@ -192,14 +204,14 @@ def get_game_state(game_id):
 @app.route('/api/move/<game_id>', methods=['POST'])
 def move_pawn(game_id):
     """말 이동"""
-    if USE_FIREBASE:
+    if is_firebase_enabled():
         data = request.json
         player_id = data.get('player_id')
         player_num = data.get('player_num')
         row = data.get('row')
         col = data.get('col')
         try:
-            ok = store.apply_move(game_id, player_id, player_num, row, col)
+            ok = get_store().apply_move(game_id, player_id, player_num, row, col)
         except KeyError:
             return jsonify({'error': '게임을 찾을 수 없습니다'}), 404
         except PermissionError:
@@ -232,7 +244,7 @@ def move_pawn(game_id):
 @app.route('/api/place_wall/<game_id>', methods=['POST'])
 def place_wall(game_id):
     """벽 놓기"""
-    if USE_FIREBASE:
+    if is_firebase_enabled():
         data = request.json
         player_id = data.get('player_id')
         player_num = data.get('player_num')
@@ -240,7 +252,7 @@ def place_wall(game_id):
         col = data.get('col')
         orientation_str = data.get('orientation')
         try:
-            ok = store.apply_wall(game_id, player_id, player_num, row, col, orientation_str)
+            ok = get_store().apply_wall(game_id, player_id, player_num, row, col, orientation_str)
         except KeyError:
             return jsonify({'error': '게임을 찾을 수 없습니다'}), 404
         except PermissionError:
@@ -275,10 +287,10 @@ def place_wall(game_id):
 @app.route('/api/valid_moves/<game_id>', methods=['GET'])
 def get_valid_moves(game_id):
     """유효한 이동 위치 조회"""
-    if USE_FIREBASE:
+    if is_firebase_enabled():
         player_num = int(request.args.get('player_num', 1))
         try:
-            valid_moves = store.valid_moves(game_id, player_num)
+            valid_moves = get_store().valid_moves(game_id, player_num)
         except KeyError:
             return jsonify({'error': '게임을 찾을 수 없습니다'}), 404
         return jsonify({'valid_moves': [{'row': r, 'col': c} for r, c in valid_moves]})
@@ -301,10 +313,10 @@ def get_valid_moves(game_id):
 @app.route('/api/valid_walls/<game_id>', methods=['GET'])
 def get_valid_walls(game_id):
     """유효한 벽 위치 조회"""
-    if USE_FIREBASE:
+    if is_firebase_enabled():
         player_num = int(request.args.get('player_num', 1))
         try:
-            valid_walls = store.valid_walls(game_id, player_num)
+            valid_walls = get_store().valid_walls(game_id, player_num)
         except KeyError:
             return jsonify({'error': '게임을 찾을 수 없습니다'}), 404
         return jsonify({
